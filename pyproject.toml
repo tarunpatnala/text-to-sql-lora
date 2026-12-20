@@ -1,0 +1,60 @@
+[project]
+name = "text-to-sql-lora"
+version = "0.1.0"
+description = "Qwen3-0.6B fine-tuned with LoRA to write SQL, scored by running the SQL."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+# Only what the server needs. Training tools live in the "train" group.
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "torch",
+    "transformers",
+    "safetensors",
+    "prometheus-client",
+]
+
+[dependency-groups]
+train = [
+    "peft",
+    "pandas",
+    "pyarrow",
+    "huggingface-hub",
+]
+dev = [
+    "pytest",
+    "httpx",
+    "ruff",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/text_to_sql"]
+
+[tool.uv]
+default-groups = ["train", "dev"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+# On Linux (CI, Docker) use the CPU build; the default one bundles CUDA.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]

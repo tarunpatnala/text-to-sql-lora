@@ -1,0 +1,54 @@
+{
+  "model_version": "ba8fd9d6a8cc",
+  "test_examples": 1000,
+  "base": {
+    "execution_accuracy": 0.48,
+    "margin_95": 0.031,
+    "valid_sql": 0.923
+  },
+  "tuned": {
+    "execution_accuracy": 0.673,
+    "margin_95": 0.0291,
+    "valid_sql": 0.971
+  },
+  "fixed_by_tuning": 237,
+  "broken_by_tuning": 44,
+  "by_complexity": {
+    "basic SQL": {
+      "examples": 506,
+      "base": 326,
+      "tuned": 387
+    },
+    "aggregation": {
+      "examples": 254,
+      "base": 97,
+      "tuned": 166
+    },
+    "single join": {
+      "examples": 129,
+      "base": 37,
+      "tuned": 82
+    },
+    "subqueries": {
+      "examples": 51,
+      "base": 13,
+      "tuned": 17
+    },
+    "window functions": {
+      "examples": 36,
+      "base": 3,
+      "tuned": 9
+    },
+    "multiple_joins": {
+      "examples": 16,
+      "base": 3,
+      "tuned": 10
+    },
+    "set operations": {
+      "examples": 8,
+      "base": 1,
+      "tuned": 2
+    }
+  },
+  "p_value": 3.752355083258353e-33
+}

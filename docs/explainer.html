@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How LoRA teaches a model SQL</title>
+<style>
+  :root {
+    --ice: #e6eef6; --card: #fbfdff; --ink: #17293b; --soft: #4d6275; --line: #bccbd9;
+    --frozen: #2f5d8c; --learned: #b3265f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0 auto; max-width: 920px; padding: 32px 20px 56px; color: var(--ink);
+    font: 17px/1.55 Optima, Candara, "Noto Sans", system-ui, sans-serif;
+  }
+  html { background: var(--ice); }
+  h1 { font-size: 34px; line-height: 1.2; margin: 0 0 8px; font-weight: 600; }
+  p { margin: 0; max-width: 66ch; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--learned); outline-offset: 2px; }
+  .caption { min-height: 122px; margin-top: 28px; }
+  .caption h2 { font-size: 23px; margin: 0 0 4px; font-weight: 600; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 20px; }
+  .controls button { border: 1px solid var(--ink); background: none; padding: 8px 18px; border-radius: 4px; }
+  .controls button:first-child { background: var(--ink); color: #fff; min-width: 92px; }
+  .controls button:disabled { opacity: .4; cursor: default; }
+  .controls span { margin-left: 6px; color: var(--soft); }
+  .stage { background: var(--card); padding: clamp(16px, 4vw, 32px); min-height: 400px; }
+  .sum { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }
+  .sum > b { font-size: 30px; font-weight: 400; }
+  figure { margin: 0; } figcaption { margin-top: 8px; font-size: 15px; line-height: 1.35; max-width: 232px; }
+  svg { display: block; }
+  .cells rect { transition: fill-opacity .5s; }
+  .product { display: grid; grid-template-columns: 22px 220px; grid-template-rows: 22px 220px; gap: 6px; }
+  .product svg:first-child { grid-area: 1 / 2; } .product svg:nth-child(2) { grid-area: 2 / 1; } .product svg:nth-child(3) { grid-area: 2 / 2; }
+  .facts { margin-top: 22px; color: var(--soft); min-height: 52px; }
+  pre { font: 15px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 12px; }
+  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 14px; }
+  .answers h3 { font-size: 18px; margin: 0; } .answers > div { border-top: 4px solid var(--frozen); padding-top: 10px; }
+  .answers > div + div { border-color: var(--learned); }
+  table { border-collapse: collapse; } td { border: 1px solid var(--line); padding: 3px 12px; }
+  .score { display: grid; grid-template-columns: 130px 1fr; gap: 14px 12px; align-items: center; margin: 12px 0 18px; }
+  .track { position: relative; height: 34px; border-left: 1px solid var(--soft); }
+  .track i { position: absolute; inset: 4px auto 4px 0; border-radius: 0 4px 4px 0; }
+  .track s { position: absolute; top: 16px; height: 2px; background: var(--ink); }
+  .track em { position: absolute; top: 2px; font-style: normal; font-weight: 600; padding-left: 10px; }
+  @media (max-width: 600px) { .answers { grid-template-columns: 1fr; } .score { grid-template-columns: 84px 1fr; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<h1>How LoRA teaches a model SQL</h1>
+<p>The squares are real numbers from this project: one corner of one layer. Darker means further from zero.</p>
+
+<div class="caption" aria-live="polite"><h2 id="title"></h2><p id="text"></p></div>
+<div class="controls">
+  <button id="play"></button><button id="back">Back</button><button id="next">Next</button>
+  <span id="count"></span>
+</div>
+<div class="stage" id="stage"></div>
+
+<script src="trace.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const n = (x) => x.toLocaleString("en");
+const pct = (x, d = 1) => (x * 100).toFixed(d) + "%";
+const safe = (x) => String(x).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+const [rows, columns] = TRACE.shape, full = rows * columns, thin = TRACE.rank * (rows + columns);
+const before = TRACE.history[0].val, after = Math.min(...TRACE.history.map((h) => h.val));
+const M = TRACE.metrics, E = TRACE.example;
+
+const grid = (values, color, label) => {
+  const size = values.length, cell = 220 / size;
+  const cells = values.flatMap((row, y) => row.map((v, x) =>
+    `<rect x="${x * cell}" y="${y * cell}" width="${cell - 0.7}" height="${cell - 0.7}" fill="var(--${color})" fill-opacity="${v}"/>`));
+  return `<svg class="cells" width="220" height="220" viewBox="0 0 220 220" role="img" aria-label="${label}"><rect width="220" height="220" fill="#fff" stroke="var(--line)"/>${cells.join("")}</svg>`;
+};
+const strip = (w, h, label) =>
+  `<svg width="${w}" height="${h}" role="img" aria-label="${label}"><rect width="${w}" height="${h}" fill="var(--learned)"/></svg>`;
+const blank = TRACE.change.map((r) => r.map(() => 0));
+const frozen = (note) => `<figure>${grid(TRACE.weight, "frozen", "Original weights")}<figcaption>${note}</figcaption></figure>`;
+const added = (values, note) => `<figure><div class="product">${strip(220, 22, "Wide strip A")}${strip(22, 220, "Tall strip B")}${grid(values, "learned", "Change made by the strips")}</div><figcaption style="padding-left:28px">${note}</figcaption></figure>`;
+const table = (data) => `<table>${data.map((r) => `<tr>${r.map((v) => `<td>${v === null ? "(empty)" : safe(v)}</td>`).join("")}</tr>`).join("")}</table>`;
+const bar = (name, m, color) => {
+  const a = m.execution_accuracy, e = m.margin_95;
+  return `<span>${name}</span><div class="track"><i style="width:${a * 85}%;background:var(--${color})"></i><s style="left:${(a - e) * 85}%;width:${e * 170}%"></s><em style="left:${(a + e) * 85}%">${pct(a)}</em></div>`;
+};
+
+const STEPS = [
+  { title: "Start with a model that already reads and writes",
+    text: `Qwen3-0.6B has ${n(TRACE.total - TRACE.trainable)} numbers, learned from a huge amount of text. This layer alone is a table of ${n(rows)} by ${n(columns)}. Retraining all of it would be slow and could damage what it already knows.`,
+    draw: () => `<div class="sum">${frozen(`Original weights. A ${TRACE.weight.length} by ${TRACE.weight.length} corner of ${n(full)} numbers.`)}</div>` },
+  { title: "Freeze it and add two thin strips",
+    text: `LoRA locks the original table and adds two strips that are only ${TRACE.rank} numbers thick. Multiplied together, they make a change for every number in the big table. One strip starts at zero, so at first nothing changes.`,
+    draw: () => `<div class="sum">${frozen("Locked")}<b>+</b>${added(blank, "Two strips, multiplied. All zero for now.")}</div>
+      <p class="facts">For this layer: ${n(thin)} numbers to learn instead of ${n(full)}. For the whole model: ${n(TRACE.trainable)}, or ${pct(TRACE.trainable / TRACE.total)} of the total.</p>` },
+  { title: "Train only the strips",
+    text: `The model sees a schema and a question, writes SQL, and the strips are nudged towards the right answer. After ${TRACE.minutes} minutes, its error on unseen examples fell from ${before.toFixed(2)} to ${after.toFixed(2)}.`,
+    draw: () => `<div class="sum">${frozen("Still locked, still the same")}<b>+</b>${added(TRACE.change, "What the strips learned, on its own colour scale")}</div>
+      <p class="facts">The change is small: ${pct(TRACE.relative_size)} of the size of the original weights in this layer.</p>` },
+  { title: "Fold the change in",
+    text: "Adding the two tables gives an ordinary model with the new skill built in. The server loads one file, and the model runs as fast as before.",
+    draw: () => `<div class="sum">${frozen("Original")}<b>+</b><figure>${grid(TRACE.change, "learned", "Learned change")}<figcaption>Learned change</figcaption></figure><b>=</b><figure>${grid(TRACE.merged, "frozen", "Merged weights")}<figcaption>Merged. Looks almost the same, writes better SQL.</figcaption></figure></div>` },
+  { title: "Check the answer by running it",
+    text: "Two queries can look different and both be right, so comparing text is unfair. Each query runs on a small database, and its rows must match the rows of the reference answer.",
+    draw: () => `<p><strong>${safe(E.question)}</strong></p><pre>${safe(E.schema)}</pre><div class="answers">
+      <div><h3>Before: wrong rows</h3><pre>${safe(E.base)}</pre>${table(E.base_rows)}</div>
+      <div><h3>After: rows match</h3><pre>${safe(E.tuned)}</pre>${table(E.tuned_rows)}</div></div>` },
+  { title: "Count how often that happens",
+    text: `Both models answered the same ${n(M.test_examples)} questions about tables they had never seen in training.`,
+    draw: () => `<p>Questions answered correctly</p><div class="score">${bar("Before", M.base, "frozen")}${bar("After", M.tuned, "learned")}</div>
+      <p class="facts">The thin black line is the 95% margin of error. Queries that SQLite could run: ${pct(M.base.valid_sql)} before, ${pct(M.tuned.valid_sql)} after.</p>` },
+];
+
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let step = 0, playing = !still, timer;
+
+function show() {
+  const s = STEPS[step];
+  $("stage").innerHTML = s.draw();
+  if (!still) {
+    // Learned cells appear a few at a time, as if being trained.
+    document.querySelectorAll(step === 2 ? '.product .cells rect[fill="var(--learned)"]' : "none").forEach((r) =>
+      r.animate([{ fillOpacity: 0 }, { fillOpacity: r.getAttribute("fill-opacity") }], { duration: 700, delay: Math.random() * 2200, fill: "backwards" }));
+    document.querySelectorAll(".track i").forEach((b) => b.animate([{ width: 0 }, { width: b.style.width }], { duration: 900, easing: "ease-out" }));
+  }
+  $("title").textContent = s.title;
+  $("text").textContent = s.text;
+  $("count").textContent = `Step ${step + 1} of ${STEPS.length}`;
+  $("back").disabled = step === 0;
+  $("next").disabled = step === STEPS.length - 1;
+  clearTimeout(timer);
+  if (step === STEPS.length - 1) playing = false;
+  $("play").textContent = playing ? "Pause" : step === STEPS.length - 1 ? "Replay" : "Play";
+  if (playing) timer = setTimeout(() => { step++; show(); }, 7500);
+}
+$("play").onclick = () => {
+  if (!playing && step === STEPS.length - 1) step = 0;
+  playing = !playing;
+  show();
+};
+$("back").onclick = () => { playing = false; step--; show(); };
+$("next").onclick = () => { playing = false; step++; show(); };
+show();
+</script>
+</html>
