@@ -21,9 +21,7 @@ serve: ## Run the API on port 8763
 	uv run uvicorn --factory text_to_sql.serve:create_app --port 8763 --no-access-log
 
 check: ## Lint and test
-	uv run ruff format --check .
-	uv run ruff check .
-	uv run pytest
+	bash scripts/check.sh
 
 docker-build: ## Build the server image
 	docker build -t text-to-sql-lora .
