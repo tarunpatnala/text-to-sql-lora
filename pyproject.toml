@@ -3,6 +3,9 @@ name = "text-to-sql-lora"
 version = "0.1.0"
 description = "Qwen3-0.6B fine-tuned with LoRA to write SQL, scored by running the SQL."
 readme = "README.md"
+license = "MIT"
+authors = [{ name = "Tarun Patnala" }]
+maintainers = [{ name = "Tarun Patnala" }]
 requires-python = ">=3.12,<3.13"
 # Only what the server needs. Training tools live in the "train" group.
 dependencies = [

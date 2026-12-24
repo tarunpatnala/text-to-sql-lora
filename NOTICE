@@ -1,0 +1,17 @@
+text-to-sql-lora
+Copyright 2026 Tarun Patnala
+
+The code is under the MIT licence (see LICENSE). This repository also contains material from
+two works under the Apache License 2.0 (see LICENSES/Apache-2.0.txt):
+
+1. synthetic_text_to_sql, by Gretel
+   https://huggingface.co/datasets/gretelai/synthetic_text_to_sql
+   reports/predictions.jsonl contains schemas, questions and reference queries from its test
+   split. docs/trace.js contains one example. Changes: examples were
+   filtered, sample rows were removed from the schemas, whitespace was tidied, and model
+   answers and scores were added.
+
+2. Qwen3-0.6B, Copyright 2024 Alibaba Cloud
+   https://huggingface.co/Qwen/Qwen3-0.6B
+   docs/trace.js contains a small sample of its weights, rescaled, before and after fine-tuning.
+   The model itself is not included.

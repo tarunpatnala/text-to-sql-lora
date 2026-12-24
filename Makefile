@@ -29,4 +29,4 @@ docker-build: ## Build the server image
 	docker build -t text-to-sql-lora .
 
 docker-run: ## Run the image with the model mounted read-only
-	docker run --rm --read-only --tmpfs /tmp --cap-drop ALL -p 8763:8000 -v "$(CURDIR)/artifacts/merged:/model:ro" text-to-sql-lora
+	docker run --rm --read-only --tmpfs /tmp --cap-drop ALL -p 127.0.0.1:8763:8000 -v "$(CURDIR)/artifacts/merged:/model:ro" text-to-sql-lora
