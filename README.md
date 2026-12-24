@@ -6,9 +6,8 @@ read-only and fits the tables before returning it.
 
 ![How it is built and used](docs/architecture.svg)
 
-To see what LoRA changes inside the model, clone the repository and open
-[`docs/explainer.html`](docs/explainer.html) in a browser. The weights and examples there come
-from this training run.
+[See what LoRA changes inside the model](https://tarunpatnala.github.io/text-to-sql-lora/explainer.html).
+The weights and examples on that page come from this training run.
 
 ## Results
 
