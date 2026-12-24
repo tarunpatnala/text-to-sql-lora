@@ -1,13 +1,14 @@
 # text-to-sql-lora
 
-Give it the tables of a database and a question in plain English. It writes one SQLite query
-that answers it, and checks that query before returning it. It is Qwen3-0.6B, fine-tuned with
-LoRA on a laptop.
+Qwen3-0.6B, fine-tuned with LoRA on a laptop to write SQL. Send it `CREATE TABLE` statements
+and a question in English, and it returns one SQLite query. It checks that the query is
+read-only and fits the tables before returning it.
 
 ![How it is built and used](docs/architecture.svg)
 
-To see what LoRA changes inside the model, open [`docs/explainer.html`](docs/explainer.html) in
-a browser. The weights and examples there come from this training run.
+To see what LoRA changes inside the model, clone the repository and open
+[`docs/explainer.html`](docs/explainer.html) in a browser. The weights and examples there come
+from this training run.
 
 ## Results
 
@@ -20,14 +21,16 @@ reference answer.
 | Correct answers | 48.0% ± 3.1 | **67.3% ± 2.9** |
 | Queries SQLite could run | 92.3% | 97.1% |
 
-Tuning fixed 237 answers and broke 44. A gap that lopsided would happen by chance less than
-once in 10³². The gain is largest on single joins (29% to 64%) and aggregation (38% to 65%).
-By-question results are in [`reports/predictions.jsonl`](reports/predictions.jsonl).
+Tuning fixed 237 answers and broke 44 (exact two-sided test, p < 10⁻³²). The gain is largest on
+single joins (29% to 64%) and aggregation (38% to 65%). By-question results are in
+[`reports/predictions.jsonl`](reports/predictions.jsonl).
 
 Training added 10.1 million LoRA numbers to a frozen model of 596 million (1.7%) and took 31
 minutes on an M5 Pro.
 
 ## Use it
+
+The trained weights are not in the repository, so train the model before serving it.
 
 ```bash
 make setup
@@ -54,10 +57,9 @@ read-only query that fits the tables you sent. If it is not, `error` says why.
 
 1. **Keep what can be checked.** From 105,851 examples, only those whose reference SQL runs in
    SQLite, returns rows, and does not depend on today's date are kept. So are only questions
-   that can be answered from what the model sees: if the reference uses
-   `warehouse_id = 3` but the question says "Tokyo", the example is dropped, or the model would
-   learn to make values up. That removed 5,919 examples, 10% of those that passed the other
-   checks.
+   that can be answered from what the model sees. If the reference uses `warehouse_id = 3` but
+   the question says "Tokyo", the example is dropped, because it would teach the model to make
+   values up. That removed 5,919 examples, 10% of those that passed the other checks.
 2. **No schema in two places.** Splits are made by exact schema, so none is in both training
    and test. Similar ones are: 604 of the 1,000 test schemas use the same table names as a
    training schema, though never an identical schema. On the 268 that share no table name with

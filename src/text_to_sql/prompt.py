@@ -1,4 +1,4 @@
-"""The prompt. Training, evaluation and serving all build it here, so they cannot drift."""
+"""The prompt. Training, evaluation and serving all build it here, so it is always the same."""
 
 import re
 

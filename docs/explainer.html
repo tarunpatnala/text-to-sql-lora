@@ -99,14 +99,14 @@ const STEPS = [
       <p class="facts">The change is small: ${pct(TRACE.relative_size)} of the size of the original weights in this layer.</p>` },
   { title: "Fold the change in",
     text: "Adding the two tables gives an ordinary model with the new skill built in. The server loads one file, and the model runs as fast as before.",
-    draw: () => `<div class="sum">${frozen("Original")}<b>+</b><figure>${grid(TRACE.change, "learned", "Learned change")}<figcaption>Learned change</figcaption></figure><b>=</b><figure>${grid(TRACE.merged, "frozen", "Merged weights")}<figcaption>Merged. Looks almost the same, writes better SQL.</figcaption></figure></div>` },
+    draw: () => `<div class="sum">${frozen("Original")}<b>+</b><figure>${grid(TRACE.change, "learned", "Learned change")}<figcaption>Learned change</figcaption></figure><b>=</b><figure>${grid(TRACE.merged, "frozen", "Merged weights")}<figcaption>Merged weights</figcaption></figure></div>` },
   { title: "Check the answer by running it",
     text: "Two queries can look different and both be right, so comparing text is unfair. Each query runs on a small database, and its rows must match the rows of the reference answer.",
     draw: () => `<p><strong>${safe(E.question)}</strong></p><pre>${safe(E.schema)}</pre><div class="answers">
       <div><h3>Before: wrong rows</h3><pre>${safe(E.base)}</pre>${table(E.base_rows)}</div>
       <div><h3>After: rows match</h3><pre>${safe(E.tuned)}</pre>${table(E.tuned_rows)}</div></div>` },
   { title: "Count how often that happens",
-    text: `Both models answered the same ${n(M.test_examples)} questions about tables they had never seen in training.`,
+    text: `Both models answered the same ${n(M.test_examples)} questions. None of the test schemas appears in training.`,
     draw: () => `<p>Questions answered correctly</p><div class="score">${bar("Before", M.base, "frozen")}${bar("After", M.tuned, "learned")}</div>
       <p class="facts">The thin black line is the 95% margin of error. Queries that SQLite could run: ${pct(M.base.valid_sql)} before, ${pct(M.tuned.valid_sql)} after.</p>` },
 ];

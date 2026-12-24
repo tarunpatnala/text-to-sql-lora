@@ -1,4 +1,4 @@
-"""Fine-tune with LoRA: the base model stays frozen and small add-on matrices learn."""
+"""Fine-tune with LoRA. Only the small added matrices are trained."""
 
 import json
 import math
